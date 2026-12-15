@@ -167,8 +167,8 @@ TW_HAS_DOWNLOAD_MODE := true
 # /data 加密：本机 userdata 默认不加密（未启用 metadata/FBE），
 # 所以不编 crypto，也就不需要 vendor keymaster/gatekeeper blobs。
 # 如果以后换了会加密的 ROM，再打开下面三行并补回 keymaster blobs：
-#TW_INCLUDE_CRYPTO := true
-#TW_INCLUDE_CRYPTO_FBE := true
-#TW_INCLUDE_FBE_METADATA_DECRYPT := true
+TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO_FBE := true
+TW_INCLUDE_FBE_METADATA_DECRYPT := true
 #TW_CRYPTO_USE_SYSTEM_VOLD := true
 
