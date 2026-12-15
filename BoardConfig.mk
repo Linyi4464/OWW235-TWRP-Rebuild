@@ -142,7 +142,7 @@ TW_SKIP_COMPATIBILITY_CHECK := true
 #（configfs + ffs.mtp 全套，UDC 名在 init.recovery.qcom.rc 里写死）。
 TW_EXCLUDE_DEFAULT_USB_INIT := true
 
-TW_OVERRIDE_SYSTEM_PROPS := "ro.build.fingerprint=OPPO/OWW251/OWW251:11/RKQ1.220916.001.11_A.87.250318010337/01:user/release-keys;ro.product.device=OWW251;ro.product.model=OWW251;ro.hardware=qcom"
+TW_OVERRIDE_SYSTEM_PROPS := "ro.build.fingerprint=OPPO/OWW251/OWW251:11/RKQ1.220916.001.11_A.87.250318010337/01:user/release-keys;ro.product.name=OWW251;ro.product.device=OWW251;ro.product.model=OWW251;ro.product.brand=OPPO;ro.product.manufacturer=OPPO;ro.hardware=qcom"
 
 # ---------------------------------------------------------------------------
 # 修复 1：动态分区必须开这个才会 map /dev/block/mapper/*
