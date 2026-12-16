@@ -1,9 +1,4 @@
-﻿# ---- crypto: 引入 vendor HAL 的 rc（keymaster / gatekeeper / qseecom） ----
-import /vendor/etc/init/qseecomd.rc
-import /vendor/etc/init/vendor.qti.hardware.qseecom@1.0-service.rc
-import /vendor/etc/init/android.hardware.keymaster@4.1-service-qti.rc
-import /vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc
-# OPPO Watch X2 (OWW251) - recovery init 扩展
+﻿# OPPO Watch X2 (OWW251) - recovery init 扩展
 # TWRP 的 init.rc 会 import /init.recovery.${ro.hardware}.rc，本机 ro.hardware=qcom。
 #
 # 这里只做两件事：
@@ -23,10 +18,6 @@ on init
     symlink /dev/binderfs/vndbinder /dev/vndbinder
 
     # crypto HAL 先于 TWRP 解密启动
-    start vendor.qseecomd
-    start qseecom-service
-    start vendor.keymaster-4-1
-    start gatekeeper-1-0
 
     # 关键：ABL 不传 androidboot.usbcontroller（abl 里没有这个 cmdline 项），
     # ro.boot.usbcontroller 为空 -> 下面那个 property 触发器不会跑 -> sys.usb.controller 空，
@@ -47,3 +38,34 @@ on fs
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
     symlink /dev/block/platform/soc/${ro.boot.bootdevice}/by-name /dev/block/by-name
 
+
+# ---------------------------------------------------------------------------
+# crypto HAL 服务（不再 import vendor rc：qseecomd.rc 里有 "wait /dev/qseecom"，
+# 在 on init 阶段可能阻塞 init，进而导致 TWRP 起不来/USB 不枚举）。
+# 这里自己定义同名服务，在 on boot 启动（此时 /dev 已就绪）。
+# ---------------------------------------------------------------------------
+service vendor.qseecomd /vendor/bin/qseecomd
+    class core
+    user root
+    group root
+
+service qseecom-service /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
+    class hal
+    user system
+    group system drmrpc
+
+service vendor.keymaster-4-1 /vendor/bin/hw/android.hardware.keymaster@4.1-service-qti
+    class early_hal
+    user system
+    group system drmrpc
+
+service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+    class early_hal
+    user system
+    group system
+
+on boot
+    start vendor.qseecomd
+    start qseecom-service
+    start vendor.keymaster-4-1
+    start gatekeeper-1-0
