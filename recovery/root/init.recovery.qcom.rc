@@ -65,6 +65,12 @@ service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qt
     group system
 
 on boot
+    # TWRP 的 ueventd 把设备节点建成 root:root 0600；Android 里是 system drmrpc 0660
+    chown system drmrpc /dev/qseecom
+    chmod 0660 /dev/qseecom
+    chown system system /dev/ion
+    chmod 0660 /dev/ion
+
     start vendor.qseecomd
     start qseecom-service
     start vendor.keymaster-4-1
