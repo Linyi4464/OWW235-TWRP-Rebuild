@@ -106,3 +106,15 @@ adb reboot recovery
 1. **触摸**：`TW_INPUT_BLACKLIST := "hbtp_vm"` 沿用原树，若触摸无响应需 `getevent -p` 换设备名。
 2. **亮度**：`TW_BRIGHTNESS_PATH` 用的是 `/sys/class/backlight/panel0-backlight/brightness`，
    与 stock init 写的路径一致。
+
+## 2026-12-17 更新：/data FBE 解密崩溃已定位
+
+实机抓日志确认，反复重启（SIGABRT）的根因不是 fscrypt：
+
+1. SELinux 是 Enforcing，`hwservicemanager` 打不开 `/dev/binder` 自己先 abort；
+2. ramdisk 缺 framework VINTF manifest（`/system/etc/vintf/manifest.xml`），
+   libhidltransport 找不到 `android.hidl.manager@1.2`，TWRP 的 `Keymaster()`
+   `CHECK` 失败直接 `SIGABRT`。
+
+修好这两条后 TWRP 不再崩，当前卡在 `keymaster@4.0` 实例注册（本机只有 4.1 服务）。
+完整证据、抓日志方法、可复用文件见 `docs/` 下的 FBE 文档与 `docs/fbe-fix/`。
