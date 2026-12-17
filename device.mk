@@ -5,6 +5,7 @@
 #   recovery/root/system/etc/{recovery,twrp}.fstab   mount / fastbootd 用
 #   recovery/root/init.recovery.qcom*.rc             建 /dev/block 链接、UDC 名兜底
 #   recovery/root/system/bin/rebootedl.sh            EDL 兜底脚本
+#   recovery/root/system/bin/install-twrp.sh         覆盖官方 recovery
 #
 
 LOCAL_PATH := device/oppo/OWW251
@@ -15,6 +16,9 @@ PRODUCT_PROPERTY_OVERRIDES += \
 
 # ---------------------------------------------------------------------------
 # crypto blobs（从本机 /vendor、/system 提取，32 位）
+# 关键：keymaster@4.1-service-qti 硬依赖 android.hardware.keymaster@3.0.so，
+# 缺这个会 CANNOT LINK，解密永远失败。必须把 system/lib 下的几个 keymaster
+# /gatekeeper /libion 一起拷进 recovery ramdisk。
 # ---------------------------------------------------------------------------
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/prebuilt/vendor/bin/qseecomd:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/bin/qseecomd \
@@ -34,4 +38,9 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/prebuilt/vendor/etc/init/android.hardware.keymaster@4.1-service-qti.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/init/android.hardware.keymaster@4.1-service-qti.rc \
     $(LOCAL_PATH)/prebuilt/vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc \
     $(LOCAL_PATH)/prebuilt/vendor/etc/init/vendor.qti.hardware.qseecom@1.0-service.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/init/vendor.qti.hardware.qseecom@1.0-service.rc \
-    $(LOCAL_PATH)/prebuilt/vendor/etc/vintf/manifest.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest.xml
+    $(LOCAL_PATH)/prebuilt/vendor/etc/vintf/manifest.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest.xml \
+    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.keymaster@3.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/android.hardware.keymaster@3.0.so \
+    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.keymaster@4.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/android.hardware.keymaster@4.0.so \
+    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.keymaster@4.1.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/android.hardware.keymaster@4.1.so \
+    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.gatekeeper@1.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/android.hardware.gatekeeper@1.0.so \
+    $(LOCAL_PATH)/prebuilt/system/lib/libion.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/libion.so

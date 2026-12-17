@@ -47,10 +47,12 @@ recovery/root/system/bin/twrp-crypto-check.sh   # /data 解密自检，TWRP 终�
 │   ├── init.recovery.usb.rc        # configfs gadget：adb / mtp,adb / fastboot / sideload
 │   ├── system/etc/twrp.fstab       # TWRP 挂载表（v2 格式）
 │   ├── system/etc/recovery.fstab   # init + fastbootd 用（fs_mgr 格式）
-│   └── system/bin/rebootedl.sh
+│   └── system/bin/
+│       ├── rebootedl.sh
 │       ├── twrp-crypto-check.sh  # /data 解密自检（TWRP 终端里直接跑）
+│       ├── install-twrp.sh       # 覆盖官方 recovery（dd 到 recovery 分区）
 │       └── postrecoveryboot.sh   # 启动后 hook，把 recovery.log 落到 /cache
-├── prebuilt/                       # 原机 zImage / dtb / recovery_dtbo
+├── prebuilt/                       # 原机 zImage / dtb / recovery_dtbo + crypto blobs
 ├── docs/                           # 镜像解析证据 + 修复说明
 └── .github/workflows/build.yml     # TWRP 11 minimal manifest 云编译
 ```
@@ -73,7 +75,9 @@ source build/envsetup.sh && lunch twrp_OWW251-eng && m recoveryimage
 > 用的是 mkbootimg 直出（header v2 + dtb + recovery_dtbo，地址与原厂一致），
 > 不需要再拿 stock 头二次打包。
 
-## 刷入
+## 刷入 / 覆盖官方 recovery
+
+**首次从系统刷入：**
 
 ```sh
 adb push recovery.img /tmp/
@@ -82,7 +86,14 @@ adb reboot recovery
 ```
 
 （TWRP 的 adbd 默认就是 root，不需要 su。）
-回滚原厂 recovery：用 OFP 里的 `recovery.img` 同样 dd 回去，或走 EDL + GeekFlashTool。
+
+**已在 TWRP 里永久覆盖官方 recovery（推荐）：**
+
+1. 把编译好的 `recovery.img` 推到设备：`adb push recovery.img /tmp/`
+2. TWRP 终端执行：`install-twrp.sh`（或 `install-twrp.sh /tmp/recovery.img`）
+3. 也可图形界面：Install → Install Image → 选 recovery.img → 选 Recovery 分区 → 滑动刷入
+
+回滚原厂 recovery：用 OFP 里的 `recovery.img` 同样 dd / 跑 `install-twrp.sh`，或走 EDL + GeekFlashTool。
 
 ## 菜单项没出现时的替代入口
 

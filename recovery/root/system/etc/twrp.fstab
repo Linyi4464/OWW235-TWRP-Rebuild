@@ -9,16 +9,13 @@
 #   * 本机没有 odm、没有 SD 卡槽，不要再写进去（写了只会报 mount 失败）
 #   * system/system_ext/vendor/product 这四个镜像带 ext4 的 shared_blocks 特性，
 #     内核只允许只读挂载（rw 会直接 EINVAL），所以必须加 fsflags=ro
-#   * /data 是 f2fs + FBE + metadata 加密（dm-default-key，wrappedkey_v0）。
-#     三个 flag 缺一不可，TWRP 11 的解密分支靠它们判断走哪条路：
-#       fileencryption=    -> 只是把 fbe.contents / fbe.filenames 设进 property，
-#                             Decrypt_User 算 gatekeeper 密码 hash 时要用
-#       keydirectory=      -> 决定 TWPartition::Key_Directory 是否为空；
-#                             只有非空时 Is_FBE 才为 true，TWRP 才会去调
-#                             fscrypt_mount_metadata_encrypted() 建 dm 设备
-#       metadata_encryption= -> MetadataCrypt 解析 cipher/wrappedkey 用
-#                              （仅在 ro.crypto.dm_default_key.options_format.version=2 时可用，
-#                                若是 1，这一项必须删掉，否则直接报 legacy mode 错误）
+#   * /data 是纯 FBE（fscrypt + wrappedkey_v0），没有 metadata 加密（dm-default-key）。
+#     原厂 fstab 只有 fileencryption=，没有 keydirectory= / metadata_encryption=。
+#     千万不要加后两项，否则会去解一层不存在的 metadata 加密，日志报
+#     “Unable to decrypt metadata encryption”。fileencryption= 用来设置
+#     fbe.contents / fbe.filenames，Decrypt_User 算 gatekeeper 口令 hash 时需要。
+#   * /recovery 带 flashimg=1，可在 Install → Install Image 里直接刷 recovery.img
+#     覆盖官方 recovery；也可用终端脚本 install-twrp.sh
 #
 # mount_point        fstype   device                                    flags
 

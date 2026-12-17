@@ -6,14 +6,10 @@
 # 与原厂 recovery.fstab 的差异：
 #   * 去掉不存在的 odm 分区（真机 super 元数据里只有 system/system_ext/vendor/product）
 #   * metadata 用 /dev/block/bootdevice/by-name，和原厂一致
-#   * userdata 是 FBE + metadata 加密（wrappedkey_v0）。这一份是 fs_mgr 格式，
-#     TWRP 的 MetadataCrypt（crypto/fscrypt/MetadataCrypt.cpp）就是用它
-#     ReadDefaultFstab() 拿 /data 的 metadata_encryption / keydirectory 两个字段，
-#     再用 keymaster 把 /metadata/vold/metadata_encryption/keymaster_key_blob
-#     解成 dm-default-key 的密钥。少任何一项，日志里就是
+#   * userdata 是纯 FBE（fileencryption=...+wrappedkey_v0），没有 metadata 加密。
+#     原厂只有 fileencryption=，没有 keydirectory= / metadata_encryption=。
+#     不要加后两项，否则会误走 MetadataCrypt 分支并报
 #     “Unable to decrypt metadata encryption”。
-#     注意：若 getprop ro.crypto.dm_default_key.options_format.version 是 1，
-#     metadata_encryption= 必须去掉（MetadataCrypt 只接受 v2 格式带这一项）。
 
 #<src>                                                  <mnt_point>     <type>  <mnt_flags>                                                     <fs_mgr_flags>
 system                                                  /system         ext4    ro,barrier=1,discard                                            wait,logical,first_stage_mount

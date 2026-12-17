@@ -72,6 +72,7 @@ on boot
     chmod 0755 /system/bin/rebootedl.sh
     chmod 0755 /system/bin/postrecoveryboot.sh
     chmod 0755 /system/bin/twrp-crypto-check.sh
+    chmod 0755 /system/bin/install-twrp.sh
 
     # 起 crypto 相关服务；keystore 由 TWRP 自己在装 /data 时拉起
     start vendor.qseecomd
