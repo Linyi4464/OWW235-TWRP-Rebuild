@@ -58,6 +58,20 @@ jobs:
           repo sync -j"$(nproc)" -c --no-clone-bundle --no-tags --force-sync
           df -h /
 
+      - name: Apply device patches (keymaster 4.1 fallback)
+        run: |
+          cd "$GITHUB_WORKSPACE/twrp"
+          shopt -s nullglob
+          patches=("$GITHUB_WORKSPACE"/patches/*.patch)
+          if [ ${#patches[@]} -eq 0 ]; then echo "!! patches/ 是空的"; exit 1; fi
+          for p in "${patches[@]}"; do
+            echo "=== applying $(basename "$p") ==="
+            patch -p1 --forward --batch -i "$p" || { echo "!! 补丁打不上: $p"; exit 1; }
+          done
+          echo "=== 验证补丁落点 ==="
+          grep -n "4.1-descriptor fallback" bootable/recovery/crypto/fscrypt/Keymaster.cpp
+          sed -n '/^Keymaster::Keymaster/,/^    if (!hmacKeyGenerated)/p' bootable/recovery/crypto/fscrypt/Keymaster.cpp
+
       - name: Diagnose TWRP sources
         run: |
           cd "$GITHUB_WORKSPACE/twrp"
@@ -94,6 +108,25 @@ jobs:
           du -sh out/target/product/OWW251/recovery/root || true
           ls out/target/product/OWW251/recovery/root/system/bin 2>/dev/null | head -20 || true
           ls -la out/target/product/OWW251/recovery/root/system/bin/twrp 2>/dev/null || echo "!! 没有 system/bin/twrp"
+          echo "=== 诊断: crypto 相关（这一版必须都在） ==="
+          R=out/target/product/OWW251/recovery/root
+          for f in system/bin/keystore system/bin/keystore_auth system/bin/start-hal.sh \
+                   system/bin/start-keymaster.sh system/etc/vintf/manifest.xml \
+                   vendor/etc/vintf/manifest.xml \
+                   vendor/bin/qseecomd vendor/bin/hw/android.hardware.keymaster@4.1-service-qti \
+                   vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti \
+                   vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service \
+                   system/lib/libtwrpfscrypt.so system/lib/libcryptfsfde.so \
+                   system/lib/android.hardware.keymaster@3.0.so \
+                   system/lib/android.hardware.keymaster@4.0.so \
+                   system/lib/android.hardware.keymaster@4.1.so \
+                   system/lib/android.hardware.gatekeeper@1.0.so; do
+            if [ -e "$R/$f" ]; then echo "OK   $f"; else echo "MISS $f"; fi
+          done
+          echo "=== 诊断: init rc 里的 crypto 服务 ==="
+          grep -n "keystore\|keymaster\|qseecom\|gatekeeper\|enforce" "$R/init.recovery.qcom.rc" | head -40 || true
+          test -e "$R/system/bin/keystore" || { echo "!! 没有 keystore，解密必然失败"; exit 1; }
+          test -e "$R/system/lib/libtwrpfscrypt.so" || { echo "!! 没有 libtwrpfscrypt，crypto 没编进去"; exit 1; }"
 
       - name: Upload flashable image
         uses: actions/upload-artifact@v4

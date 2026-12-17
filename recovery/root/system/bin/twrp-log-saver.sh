@@ -54,10 +54,26 @@ if [ -z "$(getprop sys.usb.state)" ] || [ "$(getprop sys.usb.state)" = "none" ];
     setprop sys.usb.config adb
 fi
 
+# 一次性环境快照：解密实验最需要的几项（crypto 状态、服务状态、设备节点）
+{
+    echo "--- date ---"; date
+    echo "--- props ---"; getprop 2>/dev/null | grep -Ei "crypto|keymaster|gatekeeper|init.svc|vintf|usb.state"
+    echo "--- nodes ---"; ls -l /dev/qseecom /dev/ion /dev/binder /dev/hwbinder /dev/vndbinder 2>&1
+    echo "--- misc/keystore ---"; ls -l /tmp/misc /tmp/misc/keystore 2>&1
+    echo "--- vintf ---"; ls -l /vendor/etc/vintf/manifest.xml /system/etc/vintf/manifest.xml 2>&1
+    echo "--- ramdisk libs ---"; ls -l /system/lib/*keymaster* /system/lib/*gatekeeper* /vendor/lib/*keymaster* 2>&1
+} > $OUT/twrp-diag.txt 2>&1
+chmod 0644 $OUT/twrp-diag.txt 2>/dev/null
+
 while true; do
     dmesg > $OUT/twrp-dmesg.log 2>/dev/null
     [ -f /tmp/recovery.log ] && cp -f /tmp/recovery.log $OUT/twrp-recovery.log 2>/dev/null
     [ -f /tmp/twrp.log ] && cp -f /tmp/twrp.log $OUT/twrp-twrp.log 2>/dev/null
+    # crypto HAL 的 stdout/stderr（start-hal.sh / start-keymaster.sh 落的）
+    for f in /tmp/qseecomd.log /tmp/qseecom-service.log /tmp/km41.log /tmp/gatekeeper.log; do
+        [ -f "$f" ] && cp -f "$f" "$OUT/twrp-hal-$(basename $f)" 2>/dev/null
+    done
+    chmod 0644 $OUT/twrp-hal-*.log 2>/dev/null
     chmod 0644 $OUT/twrp-*.log 2>/dev/null
     echo "$(date) mounted=$LOGDIR_OK state=$(getprop sys.usb.state) size=$(wc -c < /tmp/recovery.log 2>/dev/null)" \
         >> $OUT/twrp-beat.log 2>/dev/null

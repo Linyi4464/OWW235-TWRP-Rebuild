@@ -1,0 +1,62 @@
+# 0001-crypto-keymaster-4.1-fallback.patch
+#
+# 打给 bootable/recovery/crypto/fscrypt/Keymaster.cpp（twrp 源码树根目录下 -p1）。
+#
+# 为什么需要：
+#   TWRP 11 的 crypto/fscrypt/Keymaster.cpp 用 KmDevice = km::support::Keymaster，
+#   而 keymaster 4.1 support 库里的 Keymaster4 明确写
+#       using WrappedIKeymasterDevice = V4_0::IKeymasterDevice;
+#   enumerateAvailableDevices() 是按 **@4.0 描述符** 去 hwservicemanager 问的。
+#   OWW251 的 vendor manifest 里只有 android.hardware.keymaster@4.1::IKeymasterDevice/default，
+#   于是枚举结果为空 -> CHECK / 解密直接失败 -> 每秒一次
+#   "android.hardware.keymaster@4.0::IKeymasterDevice/default is not registered,
+#    trying to start it as a lazy HAL" -> 屏幕闪烁。
+#
+# 这个补丁做一件很小的事：枚举完如果拿不到 default 实例，就用 **@4.1 描述符** 再问一次，
+# 拿到后 new 一个 Keymaster4（它的 ctor 收 sp<V4_0::IKeymasterDevice>，而
+# IKeymasterDevice@4.1 extends @4.0，可以直接上转型）塞进集合。
+# 因为 4.1 是 4.0 的超集，后续所有 4.0 调用都能正常工作。
+#
+# 如果将来换到能自己按 manifest 判版本的 TWRP（12.1+），这个补丁可以去掉。
+
+diff --git a/bootable/recovery/crypto/fscrypt/Keymaster.cpp b/bootable/recovery/crypto/fscrypt/Keymaster.cpp
+index c5b7bc3..fd95b78 100755
+--- a/bootable/recovery/crypto/fscrypt/Keymaster.cpp
++++ b/bootable/recovery/crypto/fscrypt/Keymaster.cpp
+@@ -16,6 +16,8 @@
+ 
+ #include "Keymaster.h"
+ 
++#include <keymasterV4_1/Keymaster4.h>
++
+ #include <android-base/logging.h>
+ #include <keymasterV4_1/authorization_set.h>
+ #include <keymasterV4_1/keymaster_utils.h>
+@@ -95,6 +97,27 @@ bool KeymasterOperation::finish(std::string* output) {
+ 
+ Keymaster::Keymaster() {
+     auto devices = KmDevice::enumerateAvailableDevices();
++
++    // OWW251 / OPPO Watch X2: vendor 只注册了 keymaster@4.1，而 4.1 support 库是按
++    // @4.0 描述符枚举的，枚举结果为空 -> 解密永远起不来（日志里表现为每秒
++    // "android.hardware.keymaster@4.0::IKeymasterDevice/default is not registered,
++    //  trying to start it as a lazy HAL"）。这里用 @4.1 描述符再补一次。
++    bool have_default = false;
++    for (auto& dev : devices) {
++        if (dev->instanceName() == "default") {
++            have_default = true;
++            break;
++        }
++    }
++    if (!have_default) {
++        auto dev41 = ::android::hardware::keymaster::V4_1::IKeymasterDevice::getService("default");
++        if (dev41) {
++            LOG(INFO) << "keymaster: @4.1/default found by 4.1-descriptor fallback";
++            devices.push_back(new km::support::Keymaster4(dev41, "default"));
++        } else {
++            LOG(ERROR) << "keymaster: @4.1/default not found by 4.1-descriptor fallback either";
++        }
++    }
+     if (!hmacKeyGenerated) {
+         KmDevice::performHmacKeyAgreement(devices);
+         hmacKeyGenerated = true;

@@ -8,6 +8,11 @@
 #      这两个链接缺失就是“所有分区都挂不上 / fastbootd 也不正常”的根因。
 #   2. 兜底设置 sys.usb.controller（本机 ABL 不传 androidboot.usbcontroller）
 
+on early-init
+    # 越早越好：hwservicemanager 在 on init 阶段就可能起来，enforcing 下打不开
+    # /dev/binder 直接自杀，接着任何 HIDL getService() 都会 CHECK 失败 -> SIGABRT。
+    write /sys/fs/selinux/enforce 0
+
 on init
     # SELinux 关到 permissive：Enforcing 下 /system/bin/hwservicemanager 打不开
     # /dev/binder 就自杀（Binder driver could not be opened），随后任何 HIDL
@@ -42,52 +47,89 @@ on fs
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice
     symlink /dev/block/platform/soc/${ro.boot.bootdevice}/by-name /dev/block/by-name
 
+on fs
+    # keystore 的数据目录：/data 还没解密，所以放 /tmp（/tmp 在 on init 已 mount 成 tmpfs，
+    # on fs 在 late-init 之后，一定晚于它）。缺这个目录 keystore 直接起不来，
+    # TWRP 那边就是 "Waiting for keystore service... 50" 一路重试。
+    mkdir /tmp/misc 0771 system system
+    mkdir /tmp/misc/keystore 0770 system system
+
+    # /dev/qseecom、/dev/ion 的权限：Android 里是 system:drmrpc 0660 / system:system，
+    # TWRP 的 ueventd 建成 root:root 0600，vendor HAL 以 system 跑就会 EACCES。
+    chown system drmrpc /dev/qseecom
+    chmod 0660 /dev/qseecom
+    chown system system /dev/ion
+    chmod 0660 /dev/ion
+
 # ---------------------------------------------------------------------------
-# crypto HAL 服务（不再 import vendor rc：qseecomd.rc 里有 "wait /dev/qseecom"，
-# 在 on init 阶段可能阻塞 init，进而导致 TWRP 起不来/USB 不枚举）。
-# 这里自己定义同名服务，在 on boot 启动（此时 /dev 已就绪）。
+# crypto HAL 服务（2026-12-17 夜，分支 crypto-4.1：随解密一起恢复）
 #
-# 2026-12-17：/data 解密已关闭，这几个 HAL 服务和对应 blob 一起停用（见
-# BoardConfig.mk 与 device.mk 的注释）。它们的 bin/lib/rc 现在根本不在 ramdisk 里，
-# 再 start 只会在 init 日志里刷 "not found"。恢复解密时一起解注释。
+# 不 import vendor rc：qseecomd.rc 里有 "wait /dev/qseecom"，在 on init 阶段
+# 可能阻塞 init。这里自己定义同名服务，统一在 on boot 启。
+#
+# 顺序：qseecomd -> qseecom-service -> keymaster@4.1 -> gatekeeper@1.0
+# 每个都用 /system/bin/start-hal.sh 包一层，把 stdout/stderr 落到 /tmp/*.log，
+# 这样即使 adb 起不来，twrp-log-saver 也能把它们带回 userdata 取证。
 # ---------------------------------------------------------------------------
-#service vendor.qseecomd /vendor/bin/qseecomd
-#    class core
-#    user root
-#    group root
-#
-#service qseecom-service /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
-#    class hal
-#    user system
-#    group system drmrpc
-#
-#service vendor.keymaster-4-1 /vendor/bin/hw/android.hardware.keymaster@4.1-service-qti
-#    class early_hal
-#    user system
-#    group system drmrpc
-#
-#service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
-#    class early_hal
-#    user system
-#    group system
+service vendor.qseecomd /system/bin/sh /system/bin/start-hal.sh /tmp/qseecomd.log /vendor/bin/qseecomd
+    class core
+    user root
+    group root drmrpc
+    disabled
+
+service qseecom-service /system/bin/sh /system/bin/start-hal.sh /tmp/qseecom-service.log /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
+    class hal
+    user system
+    group system drmrpc
+    disabled
+
+# 关键：跑 start-keymaster.sh 而不是直接跑 HAL —— 脚本会等 /dev/qseecom 与
+# qseecom-service 就绪再 exec，避免 TEE 还没起来 keymaster 就初始化失败。
+# 用 oneshot：万一崩了不要让 init 一直重拉（那正是上一版闪屏的来源）。
+service vendor.keymaster-4-1 /system/bin/sh /system/bin/start-keymaster.sh
+    class early_hal
+    user root
+    group root drmrpc
+    oneshot
+    disabled
+
+service gatekeeper-1-0 /system/bin/sh /system/bin/start-hal.sh /tmp/gatekeeper.log /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+    class early_hal
+    user system
+    group system drmrpc
+    disabled
+
+# keystore / keystore_auth 由 TWRP 自己按需 ctl.start（crypto/fscrypt/Decrypt.cpp），
+# 所以这里必须 disabled。数据目录给 /tmp/misc/keystore，因为 /data 还没解密。
+service keystore /system/bin/keystore /tmp/misc/keystore
+    class core
+    user root
+    group root drmrpc readproc
+    disabled
+
+service keystore_auth /system/bin/keystore_auth
+    class core
+    user system
+    group root
+    oneshot
+    disabled
 
 on boot
-    # TWRP 的 ueventd 把设备节点建成 root:root 0600；Android 里是 system drmrpc 0660
-    # （只有开解密才需要，跟着 HAL 一起停用）
-    #chown system drmrpc /dev/qseecom
-    #chmod 0660 /dev/qseecom
-    #chown system system /dev/ion
-    #chmod 0660 /dev/ion
     chmod 0755 /system/bin/rebootedl.sh
     chmod 0755 /system/bin/postrecoveryboot.sh
     chmod 0755 /system/bin/twrp-crypto-check.sh
     chmod 0755 /system/bin/install-twrp.sh
+    chmod 0755 /system/bin/start-hal.sh
+    chmod 0755 /system/bin/start-keymaster.sh
+    chmod 0755 /vendor/bin/qseecomd
+    chmod 0755 /vendor/bin/hw/android.hardware.keymaster@4.1-service-qti
+    chmod 0755 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+    chmod 0755 /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
 
-    # 起 crypto 相关服务；keystore 由 TWRP 自己在装 /data 时拉起
-    #start vendor.qseecomd
-    #start qseecom-service
-    #start vendor.keymaster-4-1
-    #start gatekeeper-1-0
+    start vendor.qseecomd
+    start qseecom-service
+    start vendor.keymaster-4-1
+    start gatekeeper-1-0
 
 # ---------------------------------------------------------------------------
 # 自救日志：TWRP 里 adb 起不来时，把 log 刷到 userdata，Android 侧 adb 取回
