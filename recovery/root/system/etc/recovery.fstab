@@ -6,7 +6,14 @@
 # 与原厂 recovery.fstab 的差异：
 #   * 去掉不存在的 odm 分区（真机 super 元数据里只有 system/system_ext/vendor/product）
 #   * metadata 用 /dev/block/bootdevice/by-name，和原厂一致
-#   * userdata 默认不加密，data 条目不带 fileencryption（原厂 fstab 里的加密标志在这台机器上没有实际生效）
+#   * userdata 是 FBE + metadata 加密（wrappedkey_v0）。这一份是 fs_mgr 格式，
+#     TWRP 的 MetadataCrypt（crypto/fscrypt/MetadataCrypt.cpp）就是用它
+#     ReadDefaultFstab() 拿 /data 的 metadata_encryption / keydirectory 两个字段，
+#     再用 keymaster 把 /metadata/vold/metadata_encryption/keymaster_key_blob
+#     解成 dm-default-key 的密钥。少任何一项，日志里就是
+#     “Unable to decrypt metadata encryption”。
+#     注意：若 getprop ro.crypto.dm_default_key.options_format.version 是 1，
+#     metadata_encryption= 必须去掉（MetadataCrypt 只接受 v2 格式带这一项）。
 
 #<src>                                                  <mnt_point>     <type>  <mnt_flags>                                                     <fs_mgr_flags>
 system                                                  /system         ext4    ro,barrier=1,discard                                            wait,logical,first_stage_mount
@@ -15,7 +22,7 @@ vendor                                                  /vendor         ext4    
 product                                                 /product        ext4    ro,barrier=1,discard                                            wait,logical,first_stage_mount
 /dev/block/bootdevice/by-name/cache                     /cache          ext4    nosuid,noatime,nodev,barrier=1                                   wait,check
 /dev/block/bootdevice/by-name/metadata                  /metadata       ext4    noatime,nosuid,nodev,discard                                     wait,check,formattable
-/dev/block/bootdevice/by-name/userdata                  /data           f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:v2+emmc_optimized+wrappedkey_v0
+/dev/block/bootdevice/by-name/userdata                  /data           f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt latemount,wait,check,formattable,quota,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:v2+emmc_optimized+wrappedkey_v0,metadata_encryption=aes-256-xts:wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption
 /dev/block/bootdevice/by-name/persist                   /mnt/vendor/persist ext4 noatime,nosuid,nodev,barrier=1                                  wait
 /dev/block/bootdevice/by-name/misc                      /misc           emmc    defaults                                                        defaults
 /dev/block/bootdevice/by-name/boot                      /boot           emmc    defaults                                                        defaults

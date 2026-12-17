@@ -4,7 +4,11 @@
 本版针对实机反馈的问题逐条修好了配置，全部数值来自真机 GPT / super 元数据 /
 原厂 `fstab.qcom`，不再使用生成器占位值。
 
-**/data 默认不加密**，所以本版不编 crypto、不带 keymaster/gatekeeper blobs，`/data` 直接挂载。
+**`/data` 是 FBE + metadata 加密（dm-default-key，`wrappedkey_v0`）**，所以本版必须编 crypto、
+必须带 vendor keymaster/gatekeeper blobs，并且 `twrp.fstab` / `recovery.fstab` 的 `/data`
+必须带全 `fileencryption=` / `metadata_encryption=` / `keydirectory=` 三个 flag —— 少
+`keydirectory=` 时 TWRP 会认为 `Is_FBE=false`，直接退到 FDE（cryptfs footer）死路，
+表现就是“输密码后一直解不开，屏幕还一闪一闪”。
 
 | 问题 | 根因 | 本版修复 |
 | --- | --- | --- |
@@ -13,6 +17,7 @@
 | fastbootd 不正常 | `TW_INCLUDE_FASTBOOTD` 未开，Reboot 菜单没有 Fastboot 入口，TWRP 也不会设 `sys.usb.config=fastboot`；另外 fastbootd 需要 fs_mgr 格式的 `/etc/recovery.fstab` 和 `/dev/block/by-name/super` | 开 `TW_INCLUDE_FASTBOOTD`；`recovery.fstab` 用 fs_mgr 格式（logical 分区 + super）；init rc 建 `by-name` 链接；cmdline 补 `androidboot.dynamic_partitions=true`；进 fastboot 前先清 `sys.usb.ffs.ready`（否则 USB 直接不枚举） |
 | 进不了 EDL | `TW_HAS_EDL_MODE` 未开，`tw_edl_mode=0`，主题里 EDL 按钮直接被隐藏 | 开 `TW_HAS_EDL_MODE`（同时开 `TW_HAS_DOWNLOAD_MODE` 给 Download）；提供 `/system/bin/rebootedl.sh` 兜底 |
 | adb / MTP 都用不了 | ① ABL 不传 `androidboot.usbcontroller`（abl 里确实没有这一项）→ `ro.boot.usbcontroller` 空 → `sys.usb.controller` 没人设 → TWRP 所有 `write UDC ${sys.usb.controller}` 写空值失败，gadget 从未绑定；② TWRP 自带 `init.recovery.usb.rc` 只有 legacy `android_usb` 写法，没有 `ffs.mtp` 的 configfs 规则，MTP 起不来 | `sys.usb.controller` 在 init rc 里写死为 `4e00000.dwc3`（DT: `dwc3@4e00000`）；`TW_EXCLUDE_DEFAULT_USB_INIT := true` 并换成设备树自己的 configfs USB rc（adb / mtp / mtp,adb / fastboot / sideload 全套） |
+| 解密后 TWRP logo 一闪一闪（黑→亮→黑） | `twrp.fstab` 的 `/data` 缺 `keydirectory=` → `TWPartition::Key_Directory` 为空 → `Is_FBE=false`，TWRP 不走 metadata 解密而去试 FDE footer，必然失败；`recovery.fstab` 又缺 `metadata_encryption=`，即使走对分支 `MetadataCrypt` 也解析不出 cipher。失败后重试/进程重启，而 `TW_NO_SCREEN_TIMEOUT` 下唯一会黑屏的地方就是每次 `gui_init()` 里 `fbdev_init()` 的 `FBIOBLANK(POWERDOWN/UNBLANK)` → 黑一次 = 重启一次 | 两个 fstab 的 `/data` 补齐三个 flag；确认 `ro.crypto.dm_default_key.options_format.version`（=1 时不能写 `metadata_encryption=`）；补 `android.hardware.keymaster@3.0.so`（`@4.0/@4.1` 的硬依赖）；删掉无效的 `TW_SCREEN_BLANK_ON_BOOT`；提供 `twrp-crypto-check.sh` 一键自检 |
 
 详见 `docs/04_修复说明.md`。
 
@@ -24,6 +29,7 @@
 recovery/root/init.recovery.usb.rc
 recovery/root/system/etc/twrp.fstab
 recovery/root/system/bin/rebootedl.sh
+recovery/root/system/bin/twrp-crypto-check.sh   # /data 解密自检，TWRP 终端里直接跑
 .github/workflows/build.yml
 ```
 

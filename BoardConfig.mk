@@ -125,7 +125,15 @@ TW_THEME := watch_mdpi
 TW_ROUND_SCREEN := true
 TW_EXTRA_LANGUAGES := true
 TW_DEFAULT_LANGUAGE := zh_CN
-TW_SCREEN_BLANK_ON_BOOT := true
+# TW_SCREEN_BLANK_ON_BOOT 在本机上没有意义：下面开了 TW_NO_SCREEN_TIMEOUT，
+# gui/blanktimer.cpp 里 blank()/resetTimerAndUnblank() 的函数体整段被 #ifndef 编译掉，
+# 这一行不会产生任何 blank/unblank 动作。真正会黑一下面板的只有
+# minuitwrp/graphics_fbdev.cpp 的 fbdev_init() 末尾那对 FBIOBLANK(POWERDOWN/UNBLANK)，
+# 也就是说：每黑一次 = GUI 重新初始化/恢复程序重启一次，别把这行当熄屏开关用。
+#TW_SCREEN_BLANK_ON_BOOT := true
+# 如果修好解密后仍然“界面一动就闪”，再打开下面这行（msm 面板上双缓冲每帧
+# FBIOPUT_VSCREENINFO + FBIOPAN_DISPLAY 会持续闪）：
+#RECOVERY_GRAPHICS_FORCE_SINGLE_BUFFER := true
 TW_INPUT_BLACKLIST := "hbtp_vm"
 TW_USE_TOOLBOX := true
 TW_EXCLUDE_TWRPAPP := true
@@ -161,14 +169,30 @@ TW_HAS_EDL_MODE := true
 TW_HAS_DOWNLOAD_MODE := true
 
 # ---------------------------------------------------------------------------
-# 修复 4：/data 解密（FBE v2 + metadata 加密 + wrappedkey_v0）
+# 修复 4：/data 解密（FBE + metadata 加密 + wrappedkey_v0）
 # ---------------------------------------------------------------------------
-# ---------------------------------------------------------------------------
-# /data 加密：本机 userdata 默认不加密（未启用 metadata/FBE），
-# 所以不编 crypto，也就不需要 vendor keymaster/gatekeeper blobs。
-# 如果以后换了会加密的 ROM，再打开下面三行并补回 keymaster blobs：
+# 只要开 TW_INCLUDE_CRYPTO，TWRP 11 的 bootable/recovery/Android.mk 会自动补上
+# -DUSE_FSCRYPT -DTW_INCLUDE_FBE -DTW_INCLUDE_FBE_METADATA_DECRYPT，并链
+# libcryptfsfde / libtwrpfscrypt + android.hardware.{gatekeeper,keymaster,weaver,authsecret,
+# oemlock}.@1.0，所以下面三行不用手写，写全只是表明意图。
+#
+# 解密链路（缺任何一环都只会出现“解密失败 + 反复重试/重启”）：
+#   1) fstab：twrp.fstab 的 /data 必须有 keydirectory=（否则 Is_FBE=false，走 FDE 死路），
+#      recovery.fstab 的 /data 必须有 metadata_encryption=（否则 MetadataCrypt 解析失败）
+#   2) keymaster：/metadata/vold/metadata_encryption/keymaster_key_blob 要用
+#      android.hardware.keymaster@4.1-service-qti 解开。注意该二进制的 .so 硬依赖
+#      android.hardware.keymaster@3.0.so，prebuilt/system/lib 里必须带上，
+#      否则启动就 CANNOT LINK EXECUTABLE，随后每次解密都失败。
+#   3) gatekeeper/weaver：Decrypt_User 校验用户凭据要用 android.hardware.gatekeeper@1.0
+#      （本机已带）；若 ROM 用 weaver 存 SID，还得补 android.hardware.weaver@1.0-service。
+#   4) keystore：Decrypt.cpp 会 ctl.start keystore 并最多重试 50 次；ramdisk 里要有
+#      /system/bin/keystore（TW_INCLUDE_CRYPTO 会带 keystore 模块）。
 TW_INCLUDE_CRYPTO := true
 TW_INCLUDE_CRYPTO_FBE := true
 TW_INCLUDE_FBE_METADATA_DECRYPT := true
+# 备选路线：如果不想把 32 位 keymaster 全栈塞进 ramdisk，改为挂 /system + symlink /vendor，
+# 直接调用 ROM 自带的 vold/keymaster 解密（需要给 keymaster 4.1 自己写一份
+# init.recovery.vold_decrypt 的 ven_/sys_ rc，TWRP 只提供了 keymaster-3-0 模板）：
 #TW_CRYPTO_USE_SYSTEM_VOLD := true
+#TW_CRYPTO_SYSTEM_VOLD_SERVICES := "hwservicemanager servicemanager qseecomd keymaster-4-1"
 
