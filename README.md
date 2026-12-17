@@ -4,11 +4,9 @@
 本版针对实机反馈的问题逐条修好了配置，全部数值来自真机 GPT / super 元数据 /
 原厂 `fstab.qcom`，不再使用生成器占位值。
 
-**`/data` 是 FBE + metadata 加密（dm-default-key，`wrappedkey_v0`）**，所以本版必须编 crypto、
-必须带 vendor keymaster/gatekeeper blobs，并且 `twrp.fstab` / `recovery.fstab` 的 `/data`
-必须带全 `fileencryption=` / `metadata_encryption=` / `keydirectory=` 三个 flag —— 少
-`keydirectory=` 时 TWRP 会认为 `Is_FBE=false`，直接退到 FDE（cryptfs footer）死路，
-表现就是“输密码后一直解不开，屏幕还一闪一闪”。
+**`/data` 是纯 FBE（fscrypt + wrappedkey_v0），没有 metadata 加密**，所以本版必须编 crypto、必须带 vendor keymaster/gatekeeper/qseecom blobs，并且 `twrp.fstab` / `recovery.fstab` 的 `/data` 必须带全 `fileencryption=aes-256-xts:aes-256-cts:v2+emmc_optimized+wrappedkey_v0`。
+
+**注意不要写 `metadata_encryption=` / `keydirectory=`**：原厂 `fstab.qcom` 里这两项根本不存在（`/metadata` 上只有给 checkpoint 用的 `wrappedkey`），写上等于让 TWRP 去解一层不存在的 dm-default-key，日志会报 `Unable to decrypt metadata encryption`；另外 `keydirectory=` 一旦写了但目录不存在，`Is_FBE` 判定也会跟着错。同理 `TW_CRYPTO_USE_SYSTEM_VOLD` 只对 FDE 有效（走 `/system/bin/vdc cryptfs`），这三台机上开了就是纯副作用。
 
 | 问题 | 根因 | 本版修复 |
 | --- | --- | --- |
@@ -17,7 +15,7 @@
 | fastbootd 不正常 | `TW_INCLUDE_FASTBOOTD` 未开，Reboot 菜单没有 Fastboot 入口，TWRP 也不会设 `sys.usb.config=fastboot`；另外 fastbootd 需要 fs_mgr 格式的 `/etc/recovery.fstab` 和 `/dev/block/by-name/super` | 开 `TW_INCLUDE_FASTBOOTD`；`recovery.fstab` 用 fs_mgr 格式（logical 分区 + super）；init rc 建 `by-name` 链接；cmdline 补 `androidboot.dynamic_partitions=true`；进 fastboot 前先清 `sys.usb.ffs.ready`（否则 USB 直接不枚举） |
 | 进不了 EDL | `TW_HAS_EDL_MODE` 未开，`tw_edl_mode=0`，主题里 EDL 按钮直接被隐藏 | 开 `TW_HAS_EDL_MODE`（同时开 `TW_HAS_DOWNLOAD_MODE` 给 Download）；提供 `/system/bin/rebootedl.sh` 兜底 |
 | adb / MTP 都用不了 | ① ABL 不传 `androidboot.usbcontroller`（abl 里确实没有这一项）→ `ro.boot.usbcontroller` 空 → `sys.usb.controller` 没人设 → TWRP 所有 `write UDC ${sys.usb.controller}` 写空值失败，gadget 从未绑定；② TWRP 自带 `init.recovery.usb.rc` 只有 legacy `android_usb` 写法，没有 `ffs.mtp` 的 configfs 规则，MTP 起不来 | `sys.usb.controller` 在 init rc 里写死为 `4e00000.dwc3`（DT: `dwc3@4e00000`）；`TW_EXCLUDE_DEFAULT_USB_INIT := true` 并换成设备树自己的 configfs USB rc（adb / mtp / mtp,adb / fastboot / sideload 全套） |
-| 解密后 TWRP logo 一闪一闪（黑→亮→黑） | `twrp.fstab` 的 `/data` 缺 `keydirectory=` → `TWPartition::Key_Directory` 为空 → `Is_FBE=false`，TWRP 不走 metadata 解密而去试 FDE footer，必然失败；`recovery.fstab` 又缺 `metadata_encryption=`，即使走对分支 `MetadataCrypt` 也解析不出 cipher。失败后重试/进程重启，而 `TW_NO_SCREEN_TIMEOUT` 下唯一会黑屏的地方就是每次 `gui_init()` 里 `fbdev_init()` 的 `FBIOBLANK(POWERDOWN/UNBLANK)` → 黑一次 = 重启一次 | 两个 fstab 的 `/data` 补齐三个 flag；确认 `ro.crypto.dm_default_key.options_format.version`（=1 时不能写 `metadata_encryption=`）；补 `android.hardware.keymaster@3.0.so`（`@4.0/@4.1` 的硬依赖）；删掉无效的 `TW_SCREEN_BLANK_ON_BOOT`；提供 `twrp-crypto-check.sh` 一键自检 |
+| 解密后 TWRP logo 一闪一闪（黑→亮→黑） | 这棵树写了 `TW_NO_SCREEN_TIMEOUT := true`，`gui/blanktimer.cpp` 的 `blank()` 被整段 `#ifndef` 掉，TWRP 自己不会熄屏；全树唯一还能让面板变黑的是 `minuitwrp/graphics_fbdev.cpp` 的 `fbdev_init()` 末尾 `fbdev_blank(true)`→`FB_BLANK_POWERDOWN` 再 `fbdev_blank(false)`，而 `fbdev_init()` 只在 `gui_init()` 里跑 → **黑一次 = 恢复程序重启一次**。触发重启的是 crypto 初始化失败：旧版 fstab 的 `/data` 缺 `fileencryption=`（`Is_FBE` 判不出来、`fbe.contents`/`fbe.filenames` 取不到），TWRP 于是退到 FDE 分支去 `cryptfs_check_footer()`，FBE 设备上必然失败；同时 keymaster HAL 缺 `android.hardware.keymaster@3.0.so` 会 `CANNOT LINK`，服务起不来、keystore 跟着挂 | 两个 fstab 的 `/data` 只带 `fileencryption=`（不带 metadata 相关 flag）；补 keymaster/gatekeeper/qseecomd blobs 与 `prebuilt/system/lib` 下的 `@4.0/@4.1/@gatekeeper@1.0/libion`；删掉无效的 `TW_SCREEN_BLANK_ON_BOOT`；init rc 里建 binderfs 链接并拉起四个 crypto 服务；提供 `twrp-crypto-check.sh` 一键自检 （`grep -c "Starting TWRP" /tmp/recovery.log` 就是黑屏次数）|
 
 详见 `docs/04_修复说明.md`。
 
@@ -50,6 +48,8 @@ recovery/root/system/bin/twrp-crypto-check.sh   # /data 解密自检，TWRP 终�
 │   ├── system/etc/twrp.fstab       # TWRP 挂载表（v2 格式）
 │   ├── system/etc/recovery.fstab   # init + fastbootd 用（fs_mgr 格式）
 │   └── system/bin/rebootedl.sh
+│       ├── twrp-crypto-check.sh  # /data 解密自检（TWRP 终端里直接跑）
+│       └── postrecoveryboot.sh   # 启动后 hook，把 recovery.log 落到 /cache
 ├── prebuilt/                       # 原机 zImage / dtb / recovery_dtbo
 ├── docs/                           # 镜像解析证据 + 修复说明
 └── .github/workflows/build.yml     # TWRP 11 minimal manifest 云编译
