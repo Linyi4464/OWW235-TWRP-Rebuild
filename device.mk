@@ -21,12 +21,15 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # /gatekeeper /libion 一起拷进 recovery ramdisk。
 #
 # 2026-12-17 夜（分支 crypto-4.1）：重新打开解密，blob 全部恢复。
-# 唯一例外是 prebuilt/system/lib/android.hardware.keymaster@3.0.so —— 它由 build
-# 系统自己装进 recovery root（run #77 就是撞在这个 target 上报
-# "overriding commands for target .../system/lib/android.hardware.keymaster@3.0.so"），
-# 再 COPY_FILES 一次会直接把编译打挂，所以那一行保持注释。
-# 4.0/4.1/gatekeeper/libion 几个 .so 不冲突，照拷（vendor HAL 在 recovery 里
-# 找不到 /system/lib 就起不来）。
+#
+# 注意 system/lib 下这 5 个 .so 的目标目录改成了 /vendor/lib（不是 /system/lib）：
+#   run #77 报过 ".../recovery/root/system/lib/android.hardware.keymaster@3.0.so
+#   overriding commands ..."，run #79 又报 4.0.so 同一个错 —— 因为 TW_INCLUDE_CRYPTO
+#   让 build 自己就把 keymaster@3.0/4.0/4.1、gatekeeper@1.0、libion 装进 ramdisk 的
+#   /system/lib，PRODUCT_COPY_FILES 再写同一个 target 直接打挂编译。
+#   但 vendor HAL（qseecomd / keymaster@4.1 / gatekeeper）运行时确实需要这几个，
+#   与其猜"哪几个 build 会装"，不如统一放 /vendor/lib：那里没有别的模块写，
+#   永远不会冲突，而且 vendor 进程的 DT_NEEDED 查找顺序本来就先 /vendor/lib。
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/prebuilt/vendor/etc/vintf/manifest.xml:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/vintf/manifest.xml
 
@@ -48,7 +51,7 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/prebuilt/vendor/etc/init/android.hardware.keymaster@4.1-service-qti.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/init/android.hardware.keymaster@4.1-service-qti.rc \
     $(LOCAL_PATH)/prebuilt/vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc \
     $(LOCAL_PATH)/prebuilt/vendor/etc/init/vendor.qti.hardware.qseecom@1.0-service.rc:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/etc/init/vendor.qti.hardware.qseecom@1.0-service.rc \
-    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.keymaster@4.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/android.hardware.keymaster@4.0.so \
-    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.keymaster@4.1.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/android.hardware.keymaster@4.1.so \
-    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.gatekeeper@1.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/android.hardware.gatekeeper@1.0.so \
-    $(LOCAL_PATH)/prebuilt/system/lib/libion.so:$(TARGET_COPY_OUT_RECOVERY)/root/system/lib/libion.so
+    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.keymaster@4.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/android.hardware.keymaster@4.0.so \
+    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.keymaster@4.1.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/android.hardware.keymaster@4.1.so \
+    $(LOCAL_PATH)/prebuilt/system/lib/android.hardware.gatekeeper@1.0.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/android.hardware.gatekeeper@1.0.so \
+    $(LOCAL_PATH)/prebuilt/system/lib/libion.so:$(TARGET_COPY_OUT_RECOVERY)/root/vendor/lib/libion.so
