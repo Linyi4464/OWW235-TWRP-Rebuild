@@ -147,7 +147,9 @@ TW_SKIP_COMPATIBILITY_CHECK := true
 # 和 configfs 触发器都拿不到 UDC 名，adb/MTP 会整体失效。
 # 这里关掉 TWRP 的默认 USB init，改用设备树里的 recovery/root/init.recovery.usb.rc
 #（configfs + ffs.mtp 全套，UDC 名在 init.recovery.qcom.rc 里写死）。
-TW_EXCLUDE_DEFAULT_USB_INIT := true
+# TW_EXCLUDE_DEFAULT_USB_INIT 不要开：TWRP 11 的 init.rc 本身已经带完整 configfs
+# （adb / sideload / fastboot 的 g1 建链、functionfs 挂载、UDC 绑定全在里面）。
+# 再自己写一份 init.recovery.usb.rc 会和它抢同一个 g1，adb 反而起不来。
 
 TW_OVERRIDE_SYSTEM_PROPS := "ro.build.fingerprint=OPPO/OWW251/OWW251:11/RKQ1.220916.001.11_A.87.250318010337/01:user/release-keys;ro.product.name=OWW251;ro.product.device=OWW251;ro.product.model=OWW251;ro.product.brand=OPPO;ro.product.manufacturer=OPPO;ro.hardware=qcom"
 
