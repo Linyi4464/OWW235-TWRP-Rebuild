@@ -132,7 +132,15 @@ TW_DEFAULT_LANGUAGE := zh_CN
 # 也就是说：每黑一次 = GUI 重新初始化/恢复程序重启一次，别把这行当熄屏开关用。
 ## 如果修好解密后仍然“界面一动就闪”，再打开下面这行（msm 面板上双缓冲每帧
 # FBIOPUT_VSCREENINFO + FBIOPAN_DISPLAY 会持续闪）：
-#RECOVERY_GRAPHICS_FORCE_SINGLE_BUFFER := true
+#
+# 2026-12-17：已打开。TWRP 11 的 minuitwrp/graphics_fbdev.cpp 里，
+# 只要 smem_len 够大就会自动开双缓冲，每帧 set_displayed_framebuffer() ->
+# FBIOPUT_VSCREENINFO(yoffset) + FBIOPAN_DISPLAY，本机 msm 面板在 recovery 下
+# 对这种“逐帧改 yoffset 再 pan”的处理有毛刺，表现就是画面一动就闪/抖。
+# 定义 RECOVERY_GRAPHICS_FORCE_SINGLE_BUFFER 后走单缓冲：直接往 mmap 的
+# fb0 上画，不再 pan，代价是没有双缓冲的防撕裂，但稳。
+# 这个宏由 minuitwrp/libminuitwrp_defaults.go 读 make 变量后加 -D，写入有效。
+RECOVERY_GRAPHICS_FORCE_SINGLE_BUFFER := true
 TW_INPUT_BLACKLIST := "hbtp_vm"
 TW_USE_TOOLBOX := true
 TW_EXCLUDE_TWRPAPP := true
@@ -200,9 +208,33 @@ TW_HAS_DOWNLOAD_MODE := true
 #
 # 注意：TW_CRYPTO_USE_SYSTEM_VOLD 只适用于 FDE（走 /system/bin/vdc cryptfs），
 # 本机是 FBE，开了也没用，别开。
-TW_INCLUDE_CRYPTO := true
-TW_INCLUDE_CRYPTO_FBE := true
-TW_INCLUDE_FBE_METADATA_DECRYPT := true
+#
+# ##########################################################################
+# 2026-12-17：先关掉 /data 解密（本次改动）
+# ##########################################################################
+# 关掉的原因（真机日志，见 docs/06_FBE解密崩溃定位与修复.md）：
+#   TWRP 的 fscrypt 路径要 android.hardware.keymaster@4.0::IKeymasterDevice/default，
+#   本机 /vendor/bin/hw 只有 4.1-service-qti，lazy 拉起必然失败；而在
+#   hwservicemanager 拿不到 framework VINTF 的情况下，KmDevice::enumerateAvailableDevices()
+#   直接 CHECK 失败 -> SIGABRT -> init 每 ~5 秒重新拉起 recovery -> 屏幕一闪一闪。
+#   这条链子在本机 recovery 里没跑通过，继续开着只会一直崩 + 一直闪。
+#
+# 关掉之后的行为：
+#   TWRP 不再编译/链接 libcryptfsfde、libtwrpfscrypt、keystore，不解 fscrypt，
+#   不碰 keymaster / gatekeeper / qseecom（device.mk 里的 blob 和
+#   init.recovery.qcom.rc 里那几个 HAL 服务也一起注释掉了）。
+#   /data 会以“加密、无法解密”的状态显示，需要解密就 Format Data 或进系统处理。
+#
+# 为什么是“注释掉”而不是写 false：bootable/recovery/Android.mk 里有一处
+#   ifneq ($(TW_INCLUDE_CRYPTO),)  —— 只要变量非空（连 false 也算）就会把
+#   vold_prepare_subdirs / fscryptpolicyget / servicemanager 这些塞进 ramdisk。
+#   所以要让解密真正彻底关掉，必须让这几个变量保持未定义。
+#
+# 想重新打开：解注释下面三行，同时把 device.mk 的 crypto blob 段和
+# init.recovery.qcom.rc 的 HAL 服务段一起解注释，并且先解决 keymaster 4.0 实例问题。
+#TW_INCLUDE_CRYPTO := true
+#TW_INCLUDE_CRYPTO_FBE := true
+#TW_INCLUDE_FBE_METADATA_DECRYPT := true
 
 # ---------------------------------------------------------------------------
 # 刷 OPPO 官方 ROM（.ozip）

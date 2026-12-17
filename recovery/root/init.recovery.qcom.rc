@@ -9,6 +9,12 @@
 #   2. 兜底设置 sys.usb.controller（本机 ABL 不传 androidboot.usbcontroller）
 
 on init
+    # SELinux 关到 permissive：Enforcing 下 /system/bin/hwservicemanager 打不开
+    # /dev/binder 就自杀（Binder driver could not be opened），随后任何 HIDL
+    # getService() 都会 CHECK 失败 SIGABRT，init 每 ~5 秒重拉 recovery = 闪屏。
+    # TWRP 本身不依赖 SELinux 策略，permissive 只影响日志噪音。
+    write /sys/fs/selinux/enforce 0
+
     write /sys/class/backlight/panel0-backlight/brightness 200
     setprop sys.usb.configfs 1
 
@@ -16,8 +22,6 @@ on init
     symlink /dev/binderfs/binder /dev/binder
     symlink /dev/binderfs/hwbinder /dev/hwbinder
     symlink /dev/binderfs/vndbinder /dev/vndbinder
-
-    # crypto HAL 先于 TWRP 解密启动
 
     # 关键：ABL 不传 androidboot.usbcontroller（abl 里没有这个 cmdline 项），
     # ro.boot.usbcontroller 为空 -> 下面那个 property 触发器不会跑 -> sys.usb.controller 空，
@@ -42,43 +46,48 @@ on fs
 # crypto HAL 服务（不再 import vendor rc：qseecomd.rc 里有 "wait /dev/qseecom"，
 # 在 on init 阶段可能阻塞 init，进而导致 TWRP 起不来/USB 不枚举）。
 # 这里自己定义同名服务，在 on boot 启动（此时 /dev 已就绪）。
+#
+# 2026-12-17：/data 解密已关闭，这几个 HAL 服务和对应 blob 一起停用（见
+# BoardConfig.mk 与 device.mk 的注释）。它们的 bin/lib/rc 现在根本不在 ramdisk 里，
+# 再 start 只会在 init 日志里刷 "not found"。恢复解密时一起解注释。
 # ---------------------------------------------------------------------------
-service vendor.qseecomd /vendor/bin/qseecomd
-    class core
-    user root
-    group root
-
-service qseecom-service /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
-    class hal
-    user system
-    group system drmrpc
-
-service vendor.keymaster-4-1 /vendor/bin/hw/android.hardware.keymaster@4.1-service-qti
-    class early_hal
-    user system
-    group system drmrpc
-
-service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
-    class early_hal
-    user system
-    group system
+#service vendor.qseecomd /vendor/bin/qseecomd
+#    class core
+#    user root
+#    group root
+#
+#service qseecom-service /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
+#    class hal
+#    user system
+#    group system drmrpc
+#
+#service vendor.keymaster-4-1 /vendor/bin/hw/android.hardware.keymaster@4.1-service-qti
+#    class early_hal
+#    user system
+#    group system drmrpc
+#
+#service gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+#    class early_hal
+#    user system
+#    group system
 
 on boot
     # TWRP 的 ueventd 把设备节点建成 root:root 0600；Android 里是 system drmrpc 0660
-    chown system drmrpc /dev/qseecom
-    chmod 0660 /dev/qseecom
-    chown system system /dev/ion
-    chmod 0660 /dev/ion
+    # （只有开解密才需要，跟着 HAL 一起停用）
+    #chown system drmrpc /dev/qseecom
+    #chmod 0660 /dev/qseecom
+    #chown system system /dev/ion
+    #chmod 0660 /dev/ion
     chmod 0755 /system/bin/rebootedl.sh
     chmod 0755 /system/bin/postrecoveryboot.sh
     chmod 0755 /system/bin/twrp-crypto-check.sh
     chmod 0755 /system/bin/install-twrp.sh
 
     # 起 crypto 相关服务；keystore 由 TWRP 自己在装 /data 时拉起
-    start vendor.qseecomd
-    start qseecom-service
-    start vendor.keymaster-4-1
-    start gatekeeper-1-0
+    #start vendor.qseecomd
+    #start qseecom-service
+    #start vendor.keymaster-4-1
+    #start gatekeeper-1-0
 
 # ---------------------------------------------------------------------------
 # 自救日志：TWRP 里 adb 起不来时，把 log 刷到 userdata，Android 侧 adb 取回
