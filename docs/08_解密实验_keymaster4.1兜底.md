@@ -64,3 +64,19 @@ su -c 'cat /data/local/tmp/twrp-recovery.log' > twrp.log
 - keymaster 4.1 在 recovery 里能不能 `registerAsService` 成功，是本轮实验的核心未知项。
   服务用了 `oneshot`，失败也只会停在 `stopped`，不会造成反复重启。
 - 万一 TWRP 在解密失败时 `CHECK` 崩掉，仍可能闪屏；这种情况下把 `TW_INCLUDE_CRYPTO` 关回去即可。
+
+## 本地解包核验（run #80 已出镜像后做的）
+
+- `recovery.img` 67108864 字节，md5 `f268f29e5179b4cccade3170448e3534`
+- ramdisk 内确认存在：`system/bin/keystore`（249 KB）、`system/bin/keystore_auth`、
+  `system/bin/start-hal.sh`、`system/bin/start-keymaster.sh`、
+  `system/etc/vintf/manifest.xml`（framework）、`vendor/etc/vintf/manifest.xml`（原厂 device）、
+  `vendor/bin/{qseecomd, android.hardware.keymaster@4.1-service-qti,
+  android.hardware.gatekeeper@1.0-service-qti, vendor.qti.hardware.qseecom@1.0-service}`、
+  `system/lib/{libtwrpfscrypt.so, libcryptfsfde.so, android.hardware.keymaster@3.0/4.0/4.1.so,
+  android.hardware.gatekeeper@1.0.so, libion.so}`
+- **补丁确实编进去了**：字符串 `4.1-descriptor fallback` 出现在
+  `system/lib/libtwrpfscrypt.so` 里（Keymaster.cpp 就在这个库里）
+- `init.recovery.qcom.rc` 里能查到 `early-init` / `enforce 0` / `tmp/misc/keystore` /
+  `vendor.keymaster-4-1` / `start-keymaster.sh`；`twrp.fstab` 有
+  `keydirectory=/data/unencrypted/key`
