@@ -81,6 +81,8 @@ jobs:
           grep -n "retrieveKeyHwWrapped" bootable/recovery/crypto/fscrypt/KeyStorage.cpp bootable/recovery/crypto/fscrypt/KeyStorage.h bootable/recovery/crypto/fscrypt/KeyUtil.cpp
           grep -n "is_hw_wrapped_key_dir" bootable/recovery/crypto/fscrypt/FsCrypt.cpp
           grep -n "hw-wrapped fallback" bootable/recovery/crypto/fscrypt/FsCrypt.cpp
+          echo "=== 0004 落点（keymaster 等待重试） ==="
+          grep -n "getKeymaster41WithRetry" bootable/recovery/crypto/fscrypt/Keymaster.cpp
 
       - name: Diagnose TWRP sources
         run: |

@@ -61,6 +61,15 @@ on fs
     chown system system /dev/ion
     chmod 0660 /dev/ion
 
+on fs
+    # TWRP 一进 Setup_Data_Partition 就会碰 FBE（比 on boot 更早），这时如果
+    # qseecomd / keymaster 还没起来，getService() 拿到空，日志里就是"HAL 通讯不上"。
+    # 所以在 on fs 里就先拉一遍；on boot 里再 start 一次是幂等的（已在跑就不动）。
+    start vendor.qseecomd
+    start qseecom-service
+    start vendor.keymaster-4-1
+    start gatekeeper-1-0
+
 # ---------------------------------------------------------------------------
 # crypto HAL 服务（2026-12-17 夜，分支 crypto-4.1：随解密一起恢复）
 #
