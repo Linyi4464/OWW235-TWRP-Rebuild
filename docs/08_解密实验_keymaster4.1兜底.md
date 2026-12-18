@@ -105,3 +105,14 @@ init 再把 recovery 拉起来，才有的黑屏/亮屏反复闪。**v1 的补�
 配套：`twrp-log-saver.sh` 的 `twrp-diag.txt` 现在每 30 秒刷新一次，除了原来的项还加
 SELinux 值、9 个关键服务的 `init.svc.*`、`ps`、dmesg 里的 qseecom/keymaster/binder，
 以及 `grep -c "Starting TWRP"`（>1 就是在重启循环，等价于报告里的 crash_counter）。
+
+## v2 镜像核验（run #82）
+
+- `recovery.img` 67108864 字节，md5 `36437af078131866eab7018348e81e0e`
+- `system/lib/libtwrpfscrypt.so` 里能查到 `got @4.1::IKeymasterDevice/default directly`、
+  `skip 4.0 `、`earlyBootEnded skipped` 三条字符串，说明 v2 逻辑编进去了
+- **同一库里 `enumerateAvailableDevices` 出现 0 次** —— 会 CHECK(serviceManager) 的那条路
+  在二进制层面已经完全不存在，也就是说这份镜像不可能再因为
+  `Could not retrieve ServiceManager` 而 SIGABRT
+- `keystore` / `keystore_auth` / `start-keymaster.sh` / framework manifest /
+  keymaster@4.1 服务与 lib / `libcryptfsfde.so` 均仍在 ramdisk 内
