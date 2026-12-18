@@ -80,3 +80,28 @@ su -c 'cat /data/local/tmp/twrp-recovery.log' > twrp.log
 - `init.recovery.qcom.rc` 里能查到 `early-init` / `enforce 0` / `tmp/misc/keystore` /
   `vendor.keymaster-4-1` / `start-keymaster.sh`；`twrp.fstab` 有
   `keydirectory=/data/unencrypted/key`
+
+## v2（本次）：把"崩溃循环"改成"降级不崩"
+
+2026-12-17 的实机原始日志把崩溃点钉死在
+`crypto/fscrypt/Keymaster.cpp` → `KmDevice::enumerateAvailableDevices()` 的第一句：
+
+```
+auto serviceManager = IServiceManager::getService();
+CHECK(serviceManager) << "Could not retrieve ServiceManager";
+```
+
+也就是说：SELinux enforcing 时 hwservicemanager 自己先死，这一句 CHECK 直接 SIGABRT，
+init 再把 recovery 拉起来，才有的黑屏/亮屏反复闪。**v1 的补丁是"枚举之后兜底"，
+救不了这个 abort**（abort 发生在兜底之前）。所以 v2 改成：
+
+1. **先直接用 @4.1 描述符** `IKeymasterDevice::getService("default")`，
+   拿到就包成 `km::support::Keymaster4` 用（4.1 ⊃ 4.0，原来的 4.0 调用全成立）；
+2. **拿不到就不再调用枚举函数**，只打 ERROR 继续跑 —— 这条路上再也不会碰到那条 CHECK；
+3. `earlyBootEnded()` 同样处理（它原来也会枚举一次）。
+
+于是最坏情况从"崩到重启循环"变成"解不开，但 TWRP 活着、能备份能格式化"。
+
+配套：`twrp-log-saver.sh` 的 `twrp-diag.txt` 现在每 30 秒刷新一次，除了原来的项还加
+SELinux 值、9 个关键服务的 `init.svc.*`、`ps`、dmesg 里的 qseecom/keymaster/binder，
+以及 `grep -c "Starting TWRP"`（>1 就是在重启循环，等价于报告里的 crash_counter）。

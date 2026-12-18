@@ -54,17 +54,35 @@ if [ -z "$(getprop sys.usb.state)" ] || [ "$(getprop sys.usb.state)" = "none" ];
     setprop sys.usb.config adb
 fi
 
-# 一次性环境快照：解密实验最需要的几项（crypto 状态、服务状态、设备节点）
-{
-    echo "--- date ---"; date
-    echo "--- props ---"; getprop 2>/dev/null | grep -Ei "crypto|keymaster|gatekeeper|init.svc|vintf|usb.state"
-    echo "--- nodes ---"; ls -l /dev/qseecom /dev/ion /dev/binder /dev/hwbinder /dev/vndbinder 2>&1
-    echo "--- misc/keystore ---"; ls -l /tmp/misc /tmp/misc/keystore 2>&1
-    echo "--- vintf ---"; ls -l /vendor/etc/vintf/manifest.xml /system/etc/vintf/manifest.xml 2>&1
-    echo "--- ramdisk libs ---"; ls -l /system/lib/*keymaster* /system/lib/*gatekeeper* /vendor/lib/*keymaster* 2>&1
-} > $OUT/twrp-diag.txt 2>&1
-chmod 0644 $OUT/twrp-diag.txt 2>/dev/null
+# 环境快照：解密实验每一轮都要看的几项（崩溃循环时这些就是全部线索）
+diag() {
+    OUT_F="$OUT/twrp-diag.txt"
+    {
+        echo "--- date ---"; date
+        echo "--- selinux ---"; cat /sys/fs/selinux/enforce 2>&1; getenforce 2>&1
+        echo "--- props ---"; getprop 2>/dev/null | grep -Ei "crypto|keymaster|gatekeeper|init.svc|vintf|usb.state"
+        echo "--- 服务状态 ---"
+        for s in hwservicemanager servicemanager vndservicemanager \
+                 vendor.qseecomd qseecom-service vendor.keymaster-4-1 gatekeeper-1-0 \
+                 keystore keystore_auth; do
+            echo "  $s = $(getprop init.svc.$s)"
+        done
+        echo "--- ps ---"; ps 2>/dev/null | grep -Ei "hwservice|qseecom|keymaster|gatekeeper|keystore" 
+        echo "--- nodes ---"; ls -l /dev/qseecom /dev/ion /dev/binder /dev/hwbinder /dev/vndbinder 2>&1
+        echo "--- misc/keystore ---"; ls -l /tmp/misc /tmp/misc/keystore 2>&1
+        echo "--- vintf ---"; ls -l /vendor/etc/vintf/manifest.xml /system/etc/vintf/manifest.xml 2>&1
+        echo "--- ramdisk libs ---"; ls -l /system/lib/*keymaster* /system/lib/*gatekeeper* /vendor/lib/*keymaster* 2>&1
+        echo "--- 崩溃计数 (Starting TWRP 行数，>1 就是在重启循环) ---"
+        grep -c "Starting TWRP" /tmp/recovery.log 2>/dev/null
+        echo "--- dmesg: qseecom/keymaster/binder ---"
+        dmesg 2>/dev/null | grep -iE "qseecom|keymaster|binder|ion" | tail -20
+    } > "$OUT_F" 2>&1
+    chmod 0644 "$OUT_F" 2>/dev/null
+}
 
+diag
+
+BEAT=0
 while true; do
     dmesg > $OUT/twrp-dmesg.log 2>/dev/null
     [ -f /tmp/recovery.log ] && cp -f /tmp/recovery.log $OUT/twrp-recovery.log 2>/dev/null
@@ -74,6 +92,9 @@ while true; do
         [ -f "$f" ] && cp -f "$f" "$OUT/twrp-hal-$(basename $f)" 2>/dev/null
     done
     chmod 0644 $OUT/twrp-hal-*.log 2>/dev/null
+    # 每 10 轮（约 30 秒）刷新一次环境快照，抓崩溃前的最后状态
+    BEAT=$((BEAT + 1))
+    [ $((BEAT % 10)) -eq 0 ] && diag
     chmod 0644 $OUT/twrp-*.log 2>/dev/null
     echo "$(date) mounted=$LOGDIR_OK state=$(getprop sys.usb.state) size=$(wc -c < /tmp/recovery.log 2>/dev/null)" \
         >> $OUT/twrp-beat.log 2>/dev/null
