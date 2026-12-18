@@ -75,6 +75,12 @@ jobs:
           echo "=== 确认枚举函数已经不被调用（除注释外应无命中） ==="
           grep -n "enumerateAvailableDevices" bootable/recovery/crypto/fscrypt/Keymaster.cpp || echo "OK: 已无调用"
           sed -n '/^Keymaster::Keymaster/,/^    if (!hmacKeyGenerated)/p' bootable/recovery/crypto/fscrypt/Keymaster.cpp
+          echo "=== 0002 落点 ==="
+          grep -n "DBG km-upg" bootable/recovery/crypto/fscrypt/KeyStorage.cpp
+          echo "=== 0003 落点（硬件包裹密钥） ==="
+          grep -n "retrieveKeyHwWrapped" bootable/recovery/crypto/fscrypt/KeyStorage.cpp bootable/recovery/crypto/fscrypt/KeyStorage.h bootable/recovery/crypto/fscrypt/KeyUtil.cpp
+          grep -n "is_hw_wrapped_key_dir" bootable/recovery/crypto/fscrypt/FsCrypt.cpp
+          grep -n "hw-wrapped fallback" bootable/recovery/crypto/fscrypt/FsCrypt.cpp
 
       - name: Diagnose TWRP sources
         run: |
