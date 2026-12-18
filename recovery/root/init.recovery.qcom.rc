@@ -121,10 +121,16 @@ on boot
     chmod 0755 /system/bin/install-twrp.sh
     chmod 0755 /system/bin/start-hal.sh
     chmod 0755 /system/bin/start-keymaster.sh
+    chmod 0755 /system/bin/fix-bcb.sh
+    chmod 0755 /system/bin/rebootsystem.sh
     chmod 0755 /vendor/bin/qseecomd
     chmod 0755 /vendor/bin/hw/android.hardware.keymaster@4.1-service-qti
     chmod 0755 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
     chmod 0755 /vendor/bin/hw/vendor.qti.hardware.qseecom@1.0-service
+
+    # 开机先清一次 BCB：万一上次没清干净（ABL 读到 boot-recovery 就一直进
+    # recovery），这一步能把它挽救回来，之后 Reboot → System 才出得去。
+    exec /system/bin/sh /system/bin/fix-bcb.sh
 
     start vendor.qseecomd
     start qseecom-service

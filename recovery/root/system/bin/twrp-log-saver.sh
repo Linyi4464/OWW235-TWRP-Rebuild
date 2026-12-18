@@ -74,6 +74,17 @@ diag() {
         echo "--- ramdisk libs ---"; ls -l /system/lib/*keymaster* /system/lib/*gatekeeper* /vendor/lib/*keymaster* 2>&1
         echo "--- 崩溃计数 (Starting TWRP 行数，>1 就是在重启循环) ---"
         grep -c "Starting TWRP" /tmp/recovery.log 2>/dev/null
+        echo "--- misc BCB 前 32 字节（全是 0 才对；有 boot-recovery 就会一直进 recovery）---"
+        for d in /dev/block/bootdevice/by-name/misc /dev/block/by-name/misc \
+                 /dev/block/bootdevice/by-name/para /dev/block/by-name/para; do
+            [ -e "$d" ] || continue
+            echo "  $d"
+            dd if="$d" bs=32 count=1 2>/dev/null | od -An -tx1 2>/dev/null | tr -s ' \n' ' '
+            echo ""
+        done
+        echo "--- by-name 分区列表 ---"
+        ls /dev/block/bootdevice/by-name 2>&1 | tr '\n' ' '
+        echo ""
         echo "--- dmesg: qseecom/keymaster/binder ---"
         dmesg 2>/dev/null | grep -iE "qseecom|keymaster|binder|ion" | tail -20
     } > "$OUT_F" 2>&1
