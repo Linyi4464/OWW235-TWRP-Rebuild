@@ -69,7 +69,11 @@ jobs:
             patch -p1 --forward --batch -i "$p" || { echo "!! 补丁打不上: $p"; exit 1; }
           done
           echo "=== 验证补丁落点 ==="
-          grep -n "4.1-descriptor fallback" bootable/recovery/crypto/fscrypt/Keymaster.cpp
+          grep -n "got @4.1::IKeymasterDevice/default directly" bootable/recovery/crypto/fscrypt/Keymaster.cpp
+          grep -n "skip 4.0 " bootable/recovery/crypto/fscrypt/Keymaster.cpp
+          grep -n "earlyBootEnded skipped" bootable/recovery/crypto/fscrypt/Keymaster.cpp
+          echo "=== 确认枚举函数已经不被调用（除注释外应无命中） ==="
+          grep -n "enumerateAvailableDevices" bootable/recovery/crypto/fscrypt/Keymaster.cpp || echo "OK: 已无调用"
           sed -n '/^Keymaster::Keymaster/,/^    if (!hmacKeyGenerated)/p' bootable/recovery/crypto/fscrypt/Keymaster.cpp
 
       - name: Diagnose TWRP sources
