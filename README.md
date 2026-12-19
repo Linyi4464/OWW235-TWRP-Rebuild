@@ -50,7 +50,6 @@ recovery/root/system/bin/twrp-crypto-check.sh   # /data 解密自检，TWRP 终�
 │   └── system/bin/
 │       ├── rebootedl.sh
 │       ├── twrp-crypto-check.sh  # /data 解密自检（TWRP 终端里直接跑）
-│       ├── install-twrp.sh       # 覆盖官方 recovery（dd 到 recovery 分区）
 │       └── postrecoveryboot.sh   # 启动后 hook，把 recovery.log 落到 /cache
 ├── prebuilt/                       # 原机 zImage / dtb / recovery_dtbo + crypto blobs
 ├── docs/                           # 镜像解析证据 + 修复说明
@@ -90,10 +89,10 @@ adb reboot recovery
 **已在 TWRP 里永久覆盖官方 recovery（推荐）：**
 
 1. 把编译好的 `recovery.img` 推到设备：`adb push recovery.img /tmp/`
-2. TWRP 终端执行：`install-twrp.sh`（或 `install-twrp.sh /tmp/recovery.img`）
+2. 本树不再提供覆盖官方 recovery 的脚本/入口（按需求已移除）
 3. 也可图形界面：Install → Install Image → 选 recovery.img → 选 Recovery 分区 → 滑动刷入
 
-回滚原厂 recovery：用 OFP 里的 `recovery.img` 同样 dd / 跑 `install-twrp.sh`，或走 EDL + GeekFlashTool。
+回滚原厂 recovery：用 OFP 里的 `recovery.img` 走 fastboot / EDL + GeekFlashTool。
 
 ## 菜单项没出现时的替代入口
 

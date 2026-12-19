@@ -5,7 +5,6 @@
 #   recovery/root/system/etc/{recovery,twrp}.fstab   mount / fastbootd 用
 #   recovery/root/init.recovery.qcom*.rc             建 /dev/block 链接、UDC 名兜底
 #   recovery/root/system/bin/rebootedl.sh            EDL 兜底脚本
-#   recovery/root/system/bin/install-twrp.sh         覆盖官方 recovery
 #
 
 LOCAL_PATH := device/oppo/OWW251
