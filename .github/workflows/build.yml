@@ -77,6 +77,7 @@ jobs:
           mkdir -p twrp/device/oppo
           rsync -a --exclude .git --exclude .github --exclude twrp --exclude out --exclude "*.zip" "$GITHUB_WORKSPACE/" twrp/device/oppo/OWW251/
           chmod +x twrp/device/oppo/OWW251/recovery/root/system/bin/* || true
+          chmod +x twrp/device/oppo/OWW251/system/bin/* || true
           chmod +x twrp/device/oppo/OWW251/prebuilt/vendor/bin/qseecomd || true
           chmod +x twrp/device/oppo/OWW251/prebuilt/vendor/bin/hw/* || true
           find twrp/device/oppo/OWW251 -maxdepth 2 -type d | sort
