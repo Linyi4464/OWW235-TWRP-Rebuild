@@ -1,5 +1,5 @@
 #
-# OPPO Watch X (OWW231) device config
+# OPPO Watch Sport (OWW235) device config
 #
 # recovery/root/** 由 TARGET_RECOVERY_DEVICE_DIRS 自动拷进 recovery ramdisk：
 #   recovery/root/system/etc/{recovery,twrp}.fstab   mount / fastbootd 用
@@ -7,11 +7,11 @@
 #   recovery/root/system/bin/rebootedl.sh            EDL 兜底脚本
 #
 
-LOCAL_PATH := device/oppo/OWW231
+LOCAL_PATH := device/oppo/OWW235
 
 # TWRP 认设备名用，避免刷入时提示不匹配
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.twrp.target.devices=OWW231
+    ro.twrp.target.devices=OWW235
 
 # ---------------------------------------------------------------------------
 # MCU 速查脚本：文件放在设备树 system/bin/，构建时拷进 recovery ramdisk 的

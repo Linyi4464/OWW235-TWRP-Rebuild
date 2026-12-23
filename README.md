@@ -1,8 +1,8 @@
-# OPPO Watch X（OWW231） TWRP 3.7.0_11
+# OPPO Watch Sport（OWW235） TWRP 3.7.0_11
 
 使用说明：
 
-- 机型：OPPO Watch X（OWW231）
+- 机型：OPPO Watch Sport（OWW235）
 - 专门给不用解锁 BL 的使用
 - Root 方法：https://www.coolapk.com/feed/75599600?s=YWZiZTZmZmEyYjY3MTBiZzZiMmIyNmQxega1673
 

@@ -1,4 +1,4 @@
-﻿# OPPO Watch X (OWW231) - TWRP 挂载表（v2 格式）
+﻿# OPPO Watch Sport (OWW235) - TWRP 挂载表（v2 格式）
 #
 # TWRP 优先读 /etc/twrp.fstab；读不到才退回 /etc/recovery.fstab。
 # 这一份必须用 TWRP 的 flags 语法，Mount / Backup / Wipe 页面都是从它生成的。
@@ -36,6 +36,6 @@
 /misc                emmc     /dev/block/bootdevice/by-name/misc        flags=display="Misc";backup=0
 /cache               ext4     /dev/block/bootdevice/by-name/cache       flags=display="Cache";wipeingui;backup=1
 /metadata            ext4     /dev/block/bootdevice/by-name/metadata    flags=display="Metadata";backup=0
-# 231 的 GPT 未确认有独立 persist 分区，先注释
-# /persist            ext4     /dev/block/bootdevice/by-name/persist     flags=display="Persist";backup=0
+# OWW235 有独立 persist 分区
+/persist            ext4     /dev/block/bootdevice/by-name/persist     flags=display="Persist";backup=0
 /data                f2fs     /dev/block/bootdevice/by-name/userdata    flags=display="Data";backup=1;wipeingui;fileencryption=aes-256-xts:aes-256-cts:v2+emmc_optimized+wrappedkey_v0;keydirectory=/data/unencrypted/key

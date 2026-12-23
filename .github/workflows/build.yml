@@ -1,4 +1,4 @@
-﻿name: Build TWRP (OWW231)
+﻿name: Build TWRP (OWW235)
 
 on:
   workflow_dispatch:
@@ -58,32 +58,6 @@ jobs:
           repo sync -j"$(nproc)" -c --no-clone-bundle --no-tags --force-sync
           df -h /
 
-      - name: Apply device patches (keymaster 4.1 fallback)
-        run: |
-          cd "$GITHUB_WORKSPACE/twrp"
-          shopt -s nullglob
-          patches=("$GITHUB_WORKSPACE"/patches/*.patch)
-          if [ ${#patches[@]} -eq 0 ]; then echo "!! patches/ 是空的"; exit 1; fi
-          for p in "${patches[@]}"; do
-            echo "=== applying $(basename "$p") ==="
-            patch -p1 --forward --batch -i "$p" || { echo "!! 补丁打不上: $p"; exit 1; }
-          done
-          echo "=== 验证补丁落点 ==="
-          grep -n "got @4.1::IKeymasterDevice/default directly" bootable/recovery/crypto/fscrypt/Keymaster.cpp
-          grep -n "skip 4.0 " bootable/recovery/crypto/fscrypt/Keymaster.cpp
-          grep -n "earlyBootEnded skipped" bootable/recovery/crypto/fscrypt/Keymaster.cpp
-          echo "=== 确认枚举函数已经不被调用（除注释外应无命中） ==="
-          grep -n "enumerateAvailableDevices" bootable/recovery/crypto/fscrypt/Keymaster.cpp || echo "OK: 已无调用"
-          sed -n '/^Keymaster::Keymaster/,/^    if (!hmacKeyGenerated)/p' bootable/recovery/crypto/fscrypt/Keymaster.cpp
-          echo "=== 0002 落点 ==="
-          grep -n "DBG km-upg" bootable/recovery/crypto/fscrypt/KeyStorage.cpp
-          echo "=== 0003 落点（硬件包裹密钥） ==="
-          grep -n "retrieveKeyHwWrapped" bootable/recovery/crypto/fscrypt/KeyStorage.cpp bootable/recovery/crypto/fscrypt/KeyStorage.h bootable/recovery/crypto/fscrypt/KeyUtil.cpp
-          grep -n "is_hw_wrapped_key_dir" bootable/recovery/crypto/fscrypt/FsCrypt.cpp
-          grep -n "hw-wrapped fallback" bootable/recovery/crypto/fscrypt/FsCrypt.cpp
-          echo "=== 0004 落点（keymaster 等待重试） ==="
-          grep -n "getKeymaster41WithRetry" bootable/recovery/crypto/fscrypt/Keymaster.cpp
-
       - name: Diagnose TWRP sources
         run: |
           cd "$GITHUB_WORKSPACE/twrp"
@@ -101,12 +75,12 @@ jobs:
       - name: Install device tree
         run: |
           mkdir -p twrp/device/oppo
-          rsync -a --exclude .git --exclude .github --exclude twrp --exclude out --exclude "*.zip" "$GITHUB_WORKSPACE/" twrp/device/oppo/OWW231/
-          chmod +x twrp/device/oppo/OWW231/recovery/root/system/bin/* || true
-          chmod +x twrp/device/oppo/OWW231/system/bin/* || true
-          chmod +x twrp/device/oppo/OWW231/prebuilt/vendor/bin/qseecomd || true
-          chmod +x twrp/device/oppo/OWW231/prebuilt/vendor/bin/hw/* || true
-          find twrp/device/oppo/OWW231 -maxdepth 2 -type d | sort
+          rsync -a --exclude .git --exclude .github --exclude twrp --exclude out --exclude "*.zip" "$GITHUB_WORKSPACE/" twrp/device/oppo/OWW235/
+          chmod +x twrp/device/oppo/OWW235/recovery/root/system/bin/* || true
+          chmod +x twrp/device/oppo/OWW235/system/bin/* || true
+          chmod +x twrp/device/oppo/OWW235/prebuilt/vendor/bin/qseecomd || true
+          chmod +x twrp/device/oppo/OWW235/prebuilt/vendor/bin/hw/* || true
+          find twrp/device/oppo/OWW235 -maxdepth 2 -type d | sort
 
       - name: Build recoveryimage
         run: |
@@ -114,15 +88,15 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
           source build/envsetup.sh
-          lunch twrp_OWW231-eng
+          lunch twrp_OWW235-eng
           m recoveryimage -j"$(nproc)"
-          ls -la out/target/product/OWW231/*.img
+          ls -la out/target/product/OWW235/*.img
           echo "=== 诊断: recovery root 内容 ==="
-          du -sh out/target/product/OWW231/recovery/root || true
-          ls out/target/product/OWW231/recovery/root/system/bin 2>/dev/null | head -20 || true
-          ls -la out/target/product/OWW231/recovery/root/system/bin/twrp 2>/dev/null || echo "!! 没有 system/bin/twrp"
+          du -sh out/target/product/OWW235/recovery/root || true
+          ls out/target/product/OWW235/recovery/root/system/bin 2>/dev/null | head -20 || true
+          ls -la out/target/product/OWW235/recovery/root/system/bin/twrp 2>/dev/null || echo "!! 没有 system/bin/twrp"
           echo "=== 诊断: crypto 相关（这一版必须都在） ==="
-          R=out/target/product/OWW231/recovery/root
+          R=out/target/product/OWW235/recovery/root
           check() { # $1=名字 之后是候选路径
             n="$1"; shift
             for f in "$@"; do [ -e "$R/$f" ] && { echo "OK   $f"; return 0; }; done
@@ -155,9 +129,9 @@ jobs:
       - name: Upload flashable image
         uses: actions/upload-artifact@v4
         with:
-          name: twrp-OWW231-${{ github.run_number }}
+          name: twrp-OWW235-${{ github.run_number }}
           path: |
-            twrp/out/target/product/OWW231/recovery.img
+            twrp/out/target/product/OWW235/recovery.img
           retention-days: 30
 
       - name: Upload build logs on failure

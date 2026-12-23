@@ -1,5 +1,5 @@
 #
-# TWRP device tree - OPPO Watch X (OWW231), Qualcomm monaco (SDW4100 class)
+# TWRP device tree - OPPO Watch Sport (OWW235), Qualcomm monaco (SDW4100 class)
 # Pure 32-bit arm, A-only partitions, dynamic partitions inside /super.
 #
 # 平台与 OWW251(Watch X2) 同源：dtb / recovery_dtbo 与本机原厂 recovery.img 完全一致，
@@ -7,7 +7,7 @@
 # 分区尺寸仍取自同平台实测值，刷机前建议按 docs/05 第 0 步核对 GPT。
 #
 
-DEVICE_PATH := device/oppo/OWW231
+DEVICE_PATH := device/oppo/OWW235
 
 # 允许最小 manifest
 ALLOW_MISSING_DEPENDENCIES := true
@@ -50,7 +50,7 @@ BOARD_KERNEL_PAGESIZE := 4096
 # TWRP 没有这个 prop，只能从 cmdline 补。
 BOARD_KERNEL_CMDLINE := console=ttyMSM0,115200n8 earlycon=msm_geni_serial,0x4a98000 androidboot.hardware=qcom androidboot.console=ttyMSM0 androidboot.memcg=1 lpm_levels.sleep_disabled=1 video=vfb:640x400,bpp=32,memsize=3072000 msm_rtb.filter=0x237 service_locator.enable=1 swiotlb=2048 vmalloc=300M loop.max_part=7 iptable_raw.raw_before_defrag=1 ip6table_raw.raw_before_defrag=1 cgroup.memory=nokmem,nosocket buildvariant=user androidboot.dynamic_partitions=true
 
-# prebuilt 内核 / dtb / recovery_dtbo（全部取自本机 OWW231 recovery.img，2026-10 版本）
+# prebuilt 内核 / dtb / recovery_dtbo（全部取自本机 OWW235 recovery.img，2026-10 版本）
 TARGET_FORCE_PREBUILT_KERNEL := true
 TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt/zImage
 TARGET_PREBUILT_DTB := $(DEVICE_PATH)/prebuilt/dtb.img
@@ -137,7 +137,7 @@ TW_NO_SCREEN_TIMEOUT := true
 TW_MAX_BRIGHTNESS := 255
 TW_DEFAULT_BRIGHTNESS := 128
 TW_BRIGHTNESS_PATH := /sys/class/backlight/panel0-backlight/brightness
-TW_DEVICE_VERSION := OWW231
+TW_DEVICE_VERSION := OWW235
 TW_SKIP_COMPATIBILITY_CHECK := true
 
 # 触摸：本机 dtbo 里是 focaltech@38（fts），不是 OWW251 的 hbtp。
@@ -152,7 +152,7 @@ TW_INPUT_BLACKLIST := "hbtp_vm"
 # 再自己写一份 init.recovery.usb.rc 会和它抢同一个 g1，adb 反而起不来。
 
 # 运行时覆盖系统 prop：第三方 zip 的 updater assert 查 ro.product.name / device
-TW_OVERRIDE_SYSTEM_PROPS := "ro.build.fingerprint=OPPO/OWW231/OWW231:11/RKQ1.220916.001.11_A.221.261009204049/01:user/release-keys;ro.product.name=OWW231;ro.product.device=OWW231;ro.product.model=OWW231;ro.product.brand=OPPO;ro.product.manufacturer=OPPO;ro.hardware=qcom"
+TW_OVERRIDE_SYSTEM_PROPS := "ro.build.fingerprint=OPPO/OWW235/OWW235:11/RKQ1.220916.001.11_A.81.261009234121/01:user/release-keys;ro.product.name=OWW235;ro.product.device=OWW235;ro.product.model=OWW235;ro.product.brand=OPPO;ro.product.manufacturer=OPPO;ro.hardware=qcom"
 
 # ---------------------------------------------------------------------------
 # 修复 1：动态分区必须开这个才会 map /dev/block/mapper/*
