@@ -1,4 +1,4 @@
-# OPPO Watch X2 (OWW251) - fs_mgr 格式 fstab
+# OPPO Watch Sport (OWW235) - fs_mgr 格式 fstab
 #
 # 这个文件是 init / fastbootd 用的（安装为 /system/etc/recovery.fstab）。
 # TWRP 自己的挂载表在同一个目录的 twrp.fstab（TWRP 优先读 /etc/twrp.fstab）。

@@ -1,4 +1,4 @@
-﻿name: Build TWRP (OWW251)
+﻿name: Build TWRP (OWW235)
 
 on:
   workflow_dispatch:
@@ -75,12 +75,12 @@ jobs:
       - name: Install device tree
         run: |
           mkdir -p twrp/device/oppo
-          rsync -a --exclude .git --exclude .github --exclude twrp --exclude out --exclude "*.zip" "$GITHUB_WORKSPACE/" twrp/device/oppo/OWW251/
-          chmod +x twrp/device/oppo/OWW251/recovery/root/system/bin/* || true
-          chmod +x twrp/device/oppo/OWW251/system/bin/* || true
-          chmod +x twrp/device/oppo/OWW251/prebuilt/vendor/bin/qseecomd || true
-          chmod +x twrp/device/oppo/OWW251/prebuilt/vendor/bin/hw/* || true
-          find twrp/device/oppo/OWW251 -maxdepth 2 -type d | sort
+          rsync -a --exclude .git --exclude .github --exclude twrp --exclude out --exclude "*.zip" "$GITHUB_WORKSPACE/" twrp/device/oppo/OWW235/
+          chmod +x twrp/device/oppo/OWW235/recovery/root/system/bin/* || true
+          chmod +x twrp/device/oppo/OWW235/system/bin/* || true
+          chmod +x twrp/device/oppo/OWW235/prebuilt/vendor/bin/qseecomd || true
+          chmod +x twrp/device/oppo/OWW235/prebuilt/vendor/bin/hw/* || true
+          find twrp/device/oppo/OWW235 -maxdepth 2 -type d | sort
 
       - name: Build recoveryimage
         run: |
@@ -88,20 +88,20 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL=C
           source build/envsetup.sh
-          lunch twrp_OWW251-eng
+          lunch twrp_OWW235-eng
           m recoveryimage -j"$(nproc)"
-          ls -la out/target/product/OWW251/*.img
+          ls -la out/target/product/OWW235/*.img
           echo "=== 诊断: recovery root 内容 ==="
-          du -sh out/target/product/OWW251/recovery/root || true
-          ls out/target/product/OWW251/recovery/root/system/bin 2>/dev/null | head -20 || true
-          ls -la out/target/product/OWW251/recovery/root/system/bin/twrp 2>/dev/null || echo "!! 没有 system/bin/twrp"
+          du -sh out/target/product/OWW235/recovery/root || true
+          ls out/target/product/OWW235/recovery/root/system/bin 2>/dev/null | head -20 || true
+          ls -la out/target/product/OWW235/recovery/root/system/bin/twrp 2>/dev/null || echo "!! 没有 system/bin/twrp"
 
       - name: Upload flashable image
         uses: actions/upload-artifact@v4
         with:
-          name: twrp-OWW251-${{ github.run_number }}
+          name: twrp-OWW235-${{ github.run_number }}
           path: |
-            twrp/out/target/product/OWW251/recovery.img
+            twrp/out/target/product/OWW235/recovery.img
           retention-days: 30
 
       - name: Upload build logs on failure

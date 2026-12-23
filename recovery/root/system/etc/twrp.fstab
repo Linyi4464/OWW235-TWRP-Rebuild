@@ -1,4 +1,4 @@
-# OPPO Watch X2 (OWW251) - TWRP 挂载表（v2 格式）
+# OPPO Watch Sport (OWW235) - TWRP 挂载表（v2 格式）
 #
 # TWRP 优先读 /etc/twrp.fstab；读不到才退回 /etc/recovery.fstab。
 # 这一份必须用 TWRP 的 flags 语法，Mount / Backup / Wipe 页面都是从它生成的。
