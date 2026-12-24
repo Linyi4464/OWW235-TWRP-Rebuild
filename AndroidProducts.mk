@@ -1,9 +1,9 @@
 #
-# OPPO Watch X2 (OWW251) TWRP 设备树
+# OPPO Watch Sport (OWW235) TWRP 设备树
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/twrp_OWW251.mk
+    $(LOCAL_DIR)/twrp_OWW235.mk
 
 COMMON_LUNCH_CHOICES := \
-    twrp_OWW251-eng
+    twrp_OWW235-eng

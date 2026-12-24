@@ -1,4 +1,4 @@
-﻿# OPPO Watch X2 (OWW251) - recovery init 扩展
+# OPPO Watch Sport (OWW235) - recovery init 扩展
 # TWRP 的 init.rc 会 import /init.recovery.${ro.hardware}.rc，本机 ro.hardware=qcom。
 #
 # 这里只做两件事：

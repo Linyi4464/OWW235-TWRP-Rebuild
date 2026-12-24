@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# keymaster@4.1 启动器（OWW251 / OPPO Watch X2）
+# keymaster@4.1 启动器（OWW235 / OPPO Watch Sport）
 #
 # 为什么要等：这个 HAL 初始化时要通过 qseecom 跟 TEE 握手，qseecomd 与
 # qseecom-service 没起来就直接 init 会失败，然后 hwservicemanager 里就没有
